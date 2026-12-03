@@ -1,0 +1,364 @@
+
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#ff69b4">
+<title>Ważne pytanie 💗</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    margin: 0;
+    min-height: 100dvh;
+    overflow: hidden;
+    background: linear-gradient(140deg,#ffb6d9,#ff69b4,#ff91c8);
+    font-family: Arial, sans-serif;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    touch-action: manipulation;
+    transition: background .3s;
+}
+
+.container {
+    width: 100%;
+    padding: 22px;
+    position: relative;
+    z-index: 2;
+}
+
+.cat {
+    font-size: clamp(75px, 23vw, 115px);
+    animation: bounce 2s infinite;
+}
+
+h1 {
+    font-size: clamp(30px, 9vw, 48px);
+    text-shadow: 2px 3px 8px #d83b89;
+    margin: 18px 0 35px;
+}
+
+.buttons {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+button {
+    border: 0;
+    border-radius: 50px;
+    padding: 17px 30px;
+    min-width: 115px;
+    font-size: 21px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 5px 15px #b82d6a55;
+    touch-action: manipulation;
+}
+
+#yes {
+    background: #ff1685;
+    color: white;
+    transition: transform .3s;
+}
+
+#no {
+    background: white;
+    color: #ff1685;
+    position: relative;
+    transition: left .2s, top .2s, transform .2s;
+}
+
+.hidden {
+    display: none !important;
+}
+
+#success {
+    position: relative;
+    z-index: 3;
+}
+
+.heart {
+    font-size: 155px;
+    animation: beat .8s infinite;
+    filter: drop-shadow(0 0 20px #ff006a);
+}
+
+.message {
+    font-size: clamp(27px, 8vw, 40px);
+    font-weight: bold;
+    margin-top: 20px;
+}
+
+#reaction {
+    min-height: 55px;
+    font-size: clamp(20px, 6vw, 27px);
+    font-weight: bold;
+    margin: 15px 0;
+    text-shadow: 2px 2px 5px #d83b89;
+}
+
+#chaosText {
+    position: fixed;
+    top: 12%;
+    left: 0;
+    width: 100%;
+    padding: 10px;
+    font-size: 27px;
+    font-weight: bold;
+    z-index: 10;
+    pointer-events: none;
+    text-shadow: 2px 2px 5px red;
+}
+
+#no.no-running {
+    position: fixed;
+    z-index: 20;
+}
+
+.particle {
+    position: fixed;
+    pointer-events: none;
+    z-index: 15;
+    font-size: 30px;
+    animation: fly 2s forwards linear;
+}
+
+.shake {
+    animation: shake .15s infinite;
+}
+
+@keyframes beat {
+    0%,100% {transform:scale(1)}
+    25% {transform:scale(1.25)}
+    50% {transform:scale(1)}
+    75% {transform:scale(1.17)}
+}
+
+@keyframes bounce {
+    50% {transform:translateY(-13px)}
+}
+
+@keyframes fly {
+    from {transform:translateY(0) rotate(0);opacity:1}
+    to {transform:translateY(-110vh) rotate(500deg);opacity:0}
+}
+
+@keyframes shake {
+    0% {transform:translate(3px,2px)}
+    25% {transform:translate(-3px,-2px)}
+    50% {transform:translate(3px,-2px)}
+    75% {transform:translate(-3px,2px)}
+}
+</style>
+</head>
+
+<body>
+
+<div class="container" id="main">
+    <div class="cat">🐱</div>
+
+    <h1 id="question">Czy będziesz ze mną? 💗</h1>
+
+    <div id="reaction"></div>
+
+    <div class="buttons">
+        <button id="yes">TAK 💖</button>
+        <button id="no">NIE 💔</button>
+    </div>
+</div>
+
+<div class="container hidden" id="success">
+    <div class="heart">❤️</div>
+    <div class="message">
+        WIEDZIAŁEM!!! 🥹
+        <br><br>
+        💗💗💗
+    </div>
+    <div style="font-size:60px">🐱💕🐱</div>
+</div>
+
+<div id="chaosText"></div>
+
+<script>
+const no = document.getElementById("no");
+const yes = document.getElementById("yes");
+const question = document.getElementById("question");
+const reaction = document.getElementById("reaction");
+
+let attempts = 0;
+let audioContext;
+let musicStarted = false;
+
+const messages = [
+    "COOO?! 😭",
+    "NIE? NAPRAWDĘ?!",
+    "ZASTANÓW SIĘ JESZCZE RAZ 💔",
+    "MOJE SERCE 💀",
+    "PROSZĘĘĘ 😭",
+    "TO NIE MOŻE BYĆ PRAWDA",
+    "OSTATNIA SZANSA!!!",
+    "NIEEEEEEEEEEE 😭😭😭"
+];
+
+function startAudio() {
+    if (musicStarted) return;
+    musicStarted = true;
+
+    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+    // Spokojna, oryginalna melodia fortepianowa
+    const melody = [261.63,329.63,392,329.63,293.66,349.23,440,392];
+    let index = 0;
+
+    function piano() {
+        if (!audioContext || audioContext.state !== "running") return;
+
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+
+        osc.type = "triangle";
+        osc.frequency.value = melody[index];
+
+        gain.gain.setValueAtTime(0.0001,audioContext.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.055,audioContext.currentTime+.08);
+        gain.gain.exponentialRampToValueAtTime(0.0001,audioContext.currentTime+1.5);
+
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+
+        osc.start();
+        osc.stop(audioContext.currentTime+1.6);
+
+        index = (index+1)%melody.length;
+    }
+
+    piano();
+    setInterval(piano,750);
+}
+
+function scream(text) {
+    if (!("speechSynthesis" in window)) return;
+
+    speechSynthesis.cancel();
+
+    const voice = new SpeechSynthesisUtterance(text);
+    voice.lang = "pl-PL";
+    voice.rate = 1.15;
+    voice.pitch = 1.7;
+    voice.volume = 1;
+
+    speechSynthesis.speak(voice);
+}
+
+function soundEffect() {
+    if (!audioContext) return;
+
+    const osc = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(700,audioContext.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(120,audioContext.currentTime+.3);
+
+    gain.gain.setValueAtTime(.15,audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.001,audioContext.currentTime+.3);
+
+    osc.connect(gain);
+    gain.connect(audioContext.destination);
+
+    osc.start();
+    osc.stop(audioContext.currentTime+.3);
+}
+
+function moveNo() {
+    const maxX = window.innerWidth - no.offsetWidth - 12;
+    const maxY = window.innerHeight - no.offsetHeight - 12;
+
+    no.classList.add("no-running");
+
+    no.style.left = Math.max(12,Math.random()*maxX)+"px";
+    no.style.top = Math.max(12,Math.random()*maxY)+"px";
+}
+
+function createParticles() {
+    const emojis = ["😭","💔","💀","🐸","😱","💗","🐱"];
+
+    const p = document.createElement("div");
+    p.className = "particle";
+    p.textContent = emojis[Math.floor(Math.random()*emojis.length)];
+
+    p.style.left = Math.random()*100+"vw";
+    p.style.top = "100vh";
+
+    document.body.appendChild(p);
+
+    setTimeout(()=>p.remove(),2000);
+}
+
+no.addEventListener("click", () => {
+    startAudio();
+    attempts++;
+
+    const message = messages[Math.min(attempts-1,messages.length-1)];
+
+    question.textContent = message;
+    reaction.textContent = "PRZEMYŚL TO JESZCZE RAZ!!! 😭";
+
+    document.body.style.background =
+        attempts % 2 === 0
+        ? "linear-gradient(140deg,#ff1493,#ff0055)"
+        : "linear-gradient(140deg,#ff69b4,#d00070)";
+
+    document.body.classList.remove("shake");
+    void document.body.offsetWidth;
+    document.body.classList.add("shake");
+
+    moveNo();
+
+    yes.style.transform = "scale("+(1+attempts*.12)+")";
+
+    soundEffect();
+
+    if (attempts === 1) scream("COOOOO?! NIEEEE!");
+    if (attempts === 2) scream("PROSZĘĘĘĘ!");
+    if (attempts === 3) scream("NIEEEEEEEEEEE!");
+    if (attempts >= 4) scream("ZOSTAŁ TYLKO JEDEN WYBÓR!");
+
+    for(let i=0;i<12;i++) {
+        setTimeout(createParticles,i*50);
+    }
+});
+
+yes.addEventListener("click", () => {
+    startAudio();
+
+    if (audioContext.state === "suspended") {
+        audioContext.resume();
+    }
+
+    speechSynthesis.cancel();
+
+    document.getElementById("main").classList.add("hidden");
+    document.getElementById("success").classList.remove("hidden");
+
+    document.body.classList.remove("shake");
+    document.body.style.background =
+        "linear-gradient(140deg,#ffb6d9,#ff69b4,#ff91c8)";
+
+    setInterval(createParticles,300);
+});
+</script>
+
+</body>
+</html>
